@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reports - Bashan Animal Feeds</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body class="manager-page">
+    <!-- Toast Container -->
+    <div id="toastContainer" class="toast-container"></div>
+
+    <!-- Top Bar -->
+    <header class="topbar">
+        <div class="topbar-left">
+            <a href="manager.html" class="back-btn">← Back</a>
+            <span class="logo-icon">🌿</span>
+            <span class="store-name">BASHAN FEEDS</span>
+            <span class="page-label">Reports</span>
+        </div>
+        <div class="topbar-center">
+            <span class="datetime" id="currentDateTime"></span>
+        </div>
+        <div class="topbar-right">
+            <span class="user-info">👤 <span id="managerName">Manager</span></span>
+            <button class="btn btn-outline btn-sm" onclick="authSystem.logout()">Logout</button>
+        </div>
+    </header>
+
+    <div class="manager-layout">
+        <aside class="sidebar">
+            <nav class="sidebar-nav">
+                <a href="manager.html" class="sidebar-link">
+                    <span class="sidebar-icon">📋</span>
+                    Dashboard
+                </a>
+                <a href="reports.html" class="sidebar-link active">
+                    <span class="sidebar-icon">📊</span>
+                    Reports
+                </a>
+                <a href="pos.html" class="sidebar-link">
+                    <span class="sidebar-icon">🛒</span>
+                    POS Terminal
+                </a>
+            </nav>
+        </aside>
+
+        <main class="main-content">
+            <h3>📊 Reports Dashboard</h3>
+            
+            <!-- Report Cards -->
+            <div class="reports-grid">
+                <!-- Daily Report -->
+                <div class="report-card" onclick="loadDailyReport()">
+                    <div class="report-card-icon">📅</div>
+                    <div class="report-card-content">
+                        <h4>Daily Report</h4>
+                        <p>Today's sales summary, products sold, payment breakdown</p>
+                    </div>
+                    <button class="btn btn-primary btn-sm">View</button>
+                </div>
+                
+                <!-- Custom Date Report -->
+                <div class="report-card">
+                    <div class="report-card-icon">📆</div>
+                    <div class="report-card-content">
+                        <h4>Custom Date Report</h4>
+                        <p>Sales report for any date range</p>
+                    </div>
+                    <div class="date-range-inputs">
+                        <input type="date" id="reportStartDate" class="form-input-sm">
+                        <span>to</span>
+                        <input type="date" id="reportEndDate" class="form-input-sm">
+                    </div>
+                    <button class="btn btn-primary btn-sm" onclick="loadCustomReport()">View</button>
+                </div>
+                
+                <!-- Sales History -->
+                <div class="report-card" onclick="window.location.href='reports-history.html'">
+                    <div class="report-card-icon">📜</div>
+                    <div class="report-card-content">
+                        <h4>Sales History</h4>
+                        <p>Complete transaction history with search and filters</p>
+                    </div>
+                    <button class="btn btn-outline btn-sm">View All →</button>
+                </div>
+                
+                <!-- Stock Movement Log -->
+                <div class="report-card" onclick="window.location.href='reports-stock.html'">
+                    <div class="report-card-icon">📦</div>
+                    <div class="report-card-content">
+                        <h4>Stock Movement Log</h4>
+                        <p>All stock additions, sales deductions, and adjustments</p>
+                    </div>
+                    <button class="btn btn-outline btn-sm">View All →</button>
+                </div>
+            </div>
+            
+            <!-- Daily Report Preview -->
+            <div class="section" id="dailyReportSection" style="display: none;">
+                <div class="section-header">
+                    <h3>📅 Daily Report — <span id="reportDate"></span></h3>
+                    <button class="btn btn-primary btn-sm" onclick="downloadDailyPDF()">
+                        📥 Download PDF
+                    </button>
+                </div>
+                
+                <!-- Summary Cards -->
+                <div class="stats-grid" id="reportSummary"></div>
+                
+                <!-- Sales Table -->
+                <div class="table-container">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Receipt</th>
+                                <th>Time</th>
+                                <th>Product</th>
+                                <th>Qty (kg)</th>
+                                <th>Amount</th>
+                                <th>Payment</th>
+                            </tr>
+                        </thead>
+                        <tbody id="reportSalesTable"></tbody>
+                    </table>
+                </div>
+                
+                <!-- Payment Summary -->
+                <div class="table-container" style="margin-top: 1rem;">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Payment Method</th>
+                                <th>Transactions</th>
+                                <th>Total Amount</th>
+                            </tr>
+                        </thead>
+                        <tbody id="reportPaymentSummary"></tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+    
+    <script src="js/firebase-config.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/utils.js"></script>
+    <script src="js/reports.js"></script>
+    
+    <script>
+        if (!authSystem.checkAccess(['manager'])) {
+            throw new Error('Access denied');
+        }
+        
+        document.getElementById('managerName').textContent = 
+            authSystem.currentUser?.email?.split('@')[0] || 'Manager';
+        
+        function updateDateTime() {
+            const now = new Date();
+            document.getElementById('currentDateTime').textContent = 
+                now.toLocaleString('en-KE', { 
+                    weekday: 'short',
+                    day: '2-digit', 
+                    month: 'short', 
+                    year: 'numeric',
+                    hour: '2-digit', 
+                    minute: '2-digit' 
+                });
+        }
+        updateDateTime();
+        setInterval(updateDateTime, 30000);
+        
+        // Set default dates
+        const today = new Date().toISOString().split('T')[0];
+        document.getElementById('reportStartDate').value = today;
+        document.getElementById('reportEndDate').value = today;
+        
+        // Load daily report
+        async function loadDailyReport() {
+            const reportData = await reportSystem.generateDailyReport(today);
+            displayReport(reportData, today);
+        }
+        
+        // Load custom report
+        async function loadCustomReport() {
+            const startDate = document.getElementById('reportStartDate').value;
+            const endDate = document.getElementById('reportEndDate').value;
+            
+            if (!startDate || !endDate) {
+                Utils.showToast('Please select both start and end dates', 'warning');
+                return;
+            }
+            
+            const reportData = await reportSystem.generateReport(startDate, endDate);
+            displayReport(reportData, `${startDate} to ${endDate}`);
+        }
+        
+        // Display report
+        function displayReport(reportData, dateLabel) {
+            const section = document.getElementById('dailyReportSection');
+            section.style.display = 'block';
+            document.getElementById('reportDate').textContent = dateLabel;
+            
+            // Summary cards
+            document.getElementById('reportSummary').innerHTML = `
+                <div class="stat-card">
+                    <div class="stat-icon">💰</div>
+                    <div class="stat-info">
+                        <div class="stat-label">Total Revenue</div>
+                        <div class="stat-value">${Utils.formatCurrency(reportData.totalRevenue)}</div>
+                        <div class="stat-sub">${reportData.totalTransactions} transactions</div>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">💵</div>
+                    <div class="stat-info">
+                        <div class="stat-label">Cash Sales</div>
+                        <div class="stat-value">${Utils.formatCurrency(reportData.cashTotal)}</div>
+                        <div class="stat-sub">${reportData.cashCount} transactions</div>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">📱</div>
+                    <div class="stat-info">
+                        <div class="stat-label">M-Pesa Sales</div>
+                        <div class="stat-value">${Utils.formatCurrency(reportData.mpesaTotal)}</div>
+                        <div class="stat-sub">${reportData.mpesaCount} transactions</div>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">🏷️</div>
+                    <div class="stat-info">
+                        <div class="stat-label">Discounts Given</div>
+                        <div class="stat-value">${Utils.formatCurrency(reportData.totalDiscounts)}</div>
+                        <div class="stat-sub">${reportData.discountCount} discounted sales</div>
+                    </div>
+                </div>
+            `;
+            
+            // Sales table
+            const tbody = document.getElementById('reportSalesTable');
+            if (reportData.transactions.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="text-center">No sales for this period</td></tr>';
+            } else {
+                tbody.innerHTML = reportData.transactions.map(t => `
+                    <tr>
+                        <td><strong>${t.receiptNumber}</strong></td>
+                        <td>${Utils.formatTime(t.createdAt)}</td>
+                        <td>${t.items?.map(i => `${i.name} (${i.quantity}kg)`).join('<br>') || '-'}</td>
+                        <td>${t.items?.reduce((sum, i) => sum + i.quantity, 0) || 0}kg</td>
+                        <td>${Utils.formatCurrency(t.total)}</td>
+                        <td>${t.paymentMethod === 'mpesa' ? '📱 M-Pesa' : '💵 Cash'}</td>
+                    </tr>
+                `).join('');
+            }
+            
+            // Payment summary
+            document.getElementById('reportPaymentSummary').innerHTML = `
+                <tr>
+                    <td>💵 Cash</td>
+                    <td>${reportData.cashCount}</td>
+                    <td>${Utils.formatCurrency(reportData.cashTotal)}</td>
+                </tr>
+                <tr>
+                    <td>📱 M-Pesa</td>
+                    <td>${reportData.mpesaCount}</td>
+                    <td>${Utils.formatCurrency(reportData.mpesaTotal)}</td>
+                </tr>
+                <tr style="font-weight: bold; background: var(--pale-green);">
+                    <td>TOTAL</td>
+                    <td>${reportData.totalTransactions}</td>
+                    <td>${Utils.formatCurrency(reportData.totalRevenue)}</td>
+                </tr>
+            `;
+        }
+        
+        // Download PDF
+        async function downloadDailyPDF() {
+            const startDate = document.getElementById('reportStartDate').value;
+            const endDate = document.getElementById('reportEndDate').value;
+            const reportData = await reportSystem.generateReport(startDate, endDate);
+            
+            reportSystem.downloadPDF(reportData, `${startDate} to ${endDate}`);
+        }
+        
+        // Auto-load daily report
+        window.onload = () => {
+            loadDailyReport();
+        };
+    </script>
+</body>
+</html>

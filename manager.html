@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manager Dashboard - Bashan Animal Feeds</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body class="manager-page">
+    <!-- Toast Container -->
+    <div id="toastContainer" class="toast-container"></div>
+
+    <!-- Top Bar -->
+    <header class="topbar">
+        <div class="topbar-left">
+            <span class="logo-icon">🌿</span>
+            <span class="store-name">BASHAN FEEDS</span>
+            <span class="page-label">Manager Dashboard</span>
+        </div>
+        <div class="topbar-center">
+            <span class="datetime" id="currentDateTime"></span>
+        </div>
+        <div class="topbar-right">
+            <a href="reports.html" class="btn btn-outline btn-sm">📊 Reports</a>
+            <a href="manager-products.html" class="btn btn-outline btn-sm">📦 Products</a>
+            <span class="user-info">👤 <span id="managerName">Manager</span></span>
+            <button class="btn btn-outline btn-sm" onclick="authSystem.logout()">Logout</button>
+        </div>
+    </header>
+
+    <!-- Sidebar Navigation -->
+    <div class="manager-layout">
+        <aside class="sidebar">
+            <nav class="sidebar-nav">
+                <a href="manager.html" class="sidebar-link active">
+                    <span class="sidebar-icon">📋</span>
+                    Dashboard
+                </a>
+                <a href="manager-products.html" class="sidebar-link">
+                    <span class="sidebar-icon">📦</span>
+                    Products
+                </a>
+                <a href="manager.html#add-stock" class="sidebar-link" onclick="openAddStockQuick()">
+                    <span class="sidebar-icon">➕</span>
+                    Add Stock
+                </a>
+                <a href="reports.html" class="sidebar-link">
+                    <span class="sidebar-icon">📊</span>
+                    Reports
+                </a>
+                <a href="pos.html" class="sidebar-link">
+                    <span class="sidebar-icon">🛒</span>
+                    POS Terminal
+                </a>
+            </nav>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Stats Cards -->
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon">💰</div>
+                    <div class="stat-info">
+                        <div class="stat-label">Today's Sales</div>
+                        <div class="stat-value" id="todaySales">Ksh 0</div>
+                        <div class="stat-sub" id="todayTransactions">0 transactions</div>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">📦</div>
+                    <div class="stat-info">
+                        <div class="stat-label">Active Products</div>
+                        <div class="stat-value" id="activeProducts">0</div>
+                        <div class="stat-sub">in stock</div>
+                    </div>
+                </div>
+                <div class="stat-card warning">
+                    <div class="stat-icon">⚠️</div>
+                    <div class="stat-info">
+                        <div class="stat-label">Low Stock Alerts</div>
+                        <div class="stat-value" id="lowStockCount">0</div>
+                        <div class="stat-sub">need restock</div>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">📈</div>
+                    <div class="stat-info">
+                        <div class="stat-label">Est. Profit Today</div>
+                        <div class="stat-value" id="todayProfit">Ksh 0</div>
+                        <div class="stat-sub">revenue - cost</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Low Stock Alerts Section -->
+            <div class="section">
+                <div class="section-header">
+                    <h3>⚠️ Low Stock Alerts</h3>
+                    <button class="btn btn-primary btn-sm" onclick="loadLowStockAlerts()">
+                        🔄 Refresh
+                    </button>
+                </div>
+                <div id="lowStockAlerts" class="alerts-list">
+                    <div class="loading">Checking stock levels...</div>
+                </div>
+            </div>
+
+            <!-- Quick Actions -->
+            <div class="section">
+                <div class="section-header">
+                    <h3>⚡ Quick Actions</h3>
+                </div>
+                <div class="quick-actions">
+                    <button class="quick-action-card" onclick="window.location.href='manager-products.html'">
+                        <span class="quick-action-icon">📦</span>
+                        <span class="quick-action-label">Manage Products</span>
+                    </button>
+                    <button class="quick-action-card" onclick="openAddStockQuick()">
+                        <span class="quick-action-icon">➕</span>
+                        <span class="quick-action-label">Add Stock</span>
+                    </button>
+                    <button class="quick-action-card" onclick="window.location.href='reports.html'">
+                        <span class="quick-action-icon">📊</span>
+                        <span class="quick-action-label">View Reports</span>
+                    </button>
+                    <button class="quick-action-card" onclick="window.location.href='pos.html'">
+                        <span class="quick-action-icon">🛒</span>
+                        <span class="quick-action-label">Open POS</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Recent Stock Movements -->
+            <div class="section">
+                <div class="section-header">
+                    <h3>📋 Recent Stock Movements</h3>
+                </div>
+                <div class="table-container">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Product</th>
+                                <th>Type</th>
+                                <th>Quantity</th>
+                                <th>By</th>
+                            </tr>
+                        </thead>
+                        <tbody id="recentMovements">
+                            <tr>
+                                <td colspan="5" class="text-center">Loading...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Recent Sales -->
+            <div class="section">
+                <div class="section-header">
+                    <h3>🛒 Recent Sales</h3>
+                </div>
+                <div class="table-container">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Receipt</th>
+                                <th>Time</th>
+                                <th>Items</th>
+                                <th>Total</th>
+                                <th>Payment</th>
+                            </tr>
+                        </thead>
+                        <tbody id="recentSales">
+                            <tr>
+                                <td colspan="5" class="text-center">Loading...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Add Stock Quick Modal -->
+    <div id="addStockModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>➕ Add Stock</h3>
+                <button class="modal-close" onclick="Utils.hideModal('addStockModal')">✕</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label for="stockProduct">Product</label>
+                    <select id="stockProduct" class="form-input" onchange="updateStockPreview()">
+                        <option value="">Select product...</option>
+                    </select>
+                </div>
+                <div id="stockCurrentInfo" class="stock-info" style="display: none;"></div>
+                <div class="form-group">
+                    <label for="bagsToAdd">Number of Bags to Add</label>
+                    <input type="number" id="bagsToAdd" class="form-input" min="1" value="1" oninput="updateStockPreview()">
+                </div>
+                <div class="form-group">
+                    <label for="costPerBag">Cost per Bag (Ksh)</label>
+                    <input type="number" id="costPerBag" class="form-input" min="0" placeholder="e.g., 3500">
+                </div>
+                <div id="stockPreview" class="stock-preview" style="display: none;"></div>
+                <div id="addStockError" class="error-message" style="display: none;"></div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" onclick="Utils.hideModal('addStockModal')">Cancel</button>
+                <button class="btn btn-primary" onclick="addStock()">✅ Add Stock</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+    
+    <script src="js/firebase-config.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/utils.js"></script>
+    <script src="js/stock.js"></script>
+    
+    <script>
+        // Check authentication
+        if (!authSystem.checkAccess(['manager'])) {
+            throw new Error('Access denied');
+        }
+        
+        document.getElementById('managerName').textContent = 
+            authSystem.currentUser?.email?.split('@')[0] || 'Manager';
+        
+        // Update date/time
+        function updateDateTime() {
+            const now = new Date();
+            document.getElementById('currentDateTime').textContent = 
+                now.toLocaleString('en-KE', { 
+                    weekday: 'short',
+                    day: '2-digit', 
+                    month: 'short', 
+                    year: 'numeric',
+                    hour: '2-digit', 
+                    minute: '2-digit' 
+                });
+        }
+        updateDateTime();
+        setInterval(updateDateTime, 30000);
+        
+        // Load all products for stock modal
+        async function loadProductsForModal() {
+            try {
+                const snapshot = await db.collection('products')
+                    .where('isActive', '==', true)
+                    .orderBy('name')
+                    .get();
+                
+                const select = document.getElementById('stockProduct');
+                select.innerHTML = '<option value="">Select product...</option>';
+                
+                snapshot.forEach((doc) => {
+                    const product = { id: doc.id, ...doc.data() };
+                    select.innerHTML += `
+                        <option value="${product.id}" 
+                            data-kgperbag="${product.kgPerBag}"
+                            data-currentkg="${product.totalKgInStock}"
+                            data-name="${product.name}">
+                            ${product.name} (${stockManager.calculateStockDisplay(product.totalKgInStock, product.kgPerBag).display})
+                        </option>
+                    `;
+                });
+            } catch (error) {
+                console.error('Load products error:', error);
+            }
+        }
+        
+        // Update stock preview
+        function updateStockPreview() {
+            const select = document.getElementById('stockProduct');
+            const bagsInput = document.getElementById('bagsToAdd');
+            const preview = document.getElementById('stockPreview');
+            const currentInfo = document.getElementById('stockCurrentInfo');
+            
+            if (!select.value) {
+                preview.style.display = 'none';
+                currentInfo.style.display = 'none';
+                return;
+            }
+            
+            const selectedOption = select.options[select.selectedIndex];
+            const kgPerBag = parseFloat(selectedOption.dataset.kgperbag);
+            const currentKg = parseFloat(selectedOption.dataset.currentkg);
+            const productName = selectedOption.dataset.name;
+            const bags = parseInt(bagsInput.value) || 0;
+            const kgToAdd = bags * kgPerBag;
+            const newTotalKg = currentKg + kgToAdd;
+            
+            const currentDisplay = stockManager.calculateStockDisplay(currentKg, kgPerBag);
+            const newDisplay = stockManager.calculateStockDisplay(newTotalKg, kgPerBag);
+            
+            currentInfo.style.display = 'block';
+            currentInfo.innerHTML = `<strong>Current:</strong> ${currentDisplay.display}`;
+            
+            preview.style.display = 'block';
+            preview.innerHTML = `
+                <strong>Adding:</strong> ${bags} bags (${kgToAdd}kg)<br>
+                <strong>New Stock:</strong> ${newDisplay.display}
+            `;
+        }
+        
+        // Open add stock modal
+        async function openAddStockQuick() {
+            await loadProductsForModal();
+            document.getElementById('bagsToAdd').value = 1;
+            document.getElementById('costPerBag').value = '';
+            document.getElementById('stockPreview').style.display = 'none';
+            document.getElementById('stockCurrentInfo').style.display = 'none';
+            document.getElementById('addStockError').style.display = 'none';
+            Utils.showModal('addStockModal');
+        }
+        
+        // Add stock
+        async function addStock() {
+            const productId = document.getElementById('stockProduct').value;
+            const bags = parseInt(document.getElementById('bagsToAdd').value);
+            const costPerBag = parseFloat(document.getElementById('costPerBag').value);
+            const errorEl = document.getElementById('addStockError');
+            
+            if (!productId) {
+                errorEl.textContent = 'Please select a product.';
+                errorEl.style.display = 'block';
+                return;
+            }
+            
+            if (!bags || bags <= 0) {
+                errorEl.textContent = 'Please enter a valid number of bags.';
+                errorEl.style.display = 'block';
+                return;
+            }
+            
+            if (!costPerBag || costPerBag <= 0) {
+                errorEl.textContent = 'Please enter the cost per bag.';
+                errorEl.style.display = 'block';
+                return;
+            }
+            
+            const result = await stockManager.addStock(productId, bags, costPerBag);
+            
+            if (result.success) {
+                Utils.hideModal('addStockModal');
+                Utils.showToast('Stock added successfully!', 'success');
+                loadDashboardData();
+            } else {
+                errorEl.textContent = result.error;
+                errorEl.style.display = 'block';
+            }
+        }
+        
+        // Load dashboard data
+        async function loadDashboardData() {
+            await Promise.all([
+                loadTodayStats(),
+                loadLowStockAlerts(),
+                loadRecentMovements(),
+                loadRecentSales()
+            ]);
+        }
+        
+        // Load today's stats
+        async function loadTodayStats() {
+            try {
+                const today = new Date();
+                today.setHours(0, 0, 0, 0);
+                
+                const snapshot = await db.collection('transactions')
+                    .where('createdAt', '>=', today)
+                    .where('status', '==', 'completed')
+                    .get();
+                
+                let totalSales = 0;
+                let totalCost = 0;
+                let count = 0;
+                
+                snapshot.forEach((doc) => {
+                    const t = doc.data();
+                    totalSales += t.total;
+                    count++;
+                    
+                    // Estimate cost (simplified)
+                    if (t.items) {
+                        t.items.forEach(item => {
+                            // Approximate cost at 75% of selling price
+                            totalCost += (item.pricePerKg * item.quantity * 0.75);
+                        });
+                    }
+                });
+                
+                document.getElementById('todaySales').textContent = Utils.formatCurrency(totalSales);
+                document.getElementById('todayTransactions').textContent = `${count} transactions`;
+                document.getElementById('todayProfit').textContent = Utils.formatCurrency(totalSales - totalCost);
+            } catch (error) {
+                console.error('Load stats error:', error);
+            }
+        }
+        
+        // Load low stock alerts
+        async function loadLowStockAlerts() {
+            const alerts = await stockManager.checkLowStock();
+            document.getElementById('lowStockCount').textContent = alerts.length;
+            
+            const container = document.getElementById('lowStockAlerts');
+            
+            if (alerts.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state-small">
+                        <span>✅</span>
+                        <p>All products are well stocked!</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            container.innerHTML = alerts.map(product => {
+                const severity = product.totalKgInStock <= (product.lowStockThresholdKg * 0.5) 
+                    ? 'critical' : 'warning';
+                
+                return `
+                    <div class="alert-card alert-${severity}">
+                        <div class="alert-info">
+                            <div class="alert-product-name">
+                                ${severity === 'critical' ? '🔴' : '🟡'} ${product.name}
+                            </div>
+                            <div class="alert-product-stock">
+                                ${product.stockDisplay}
+                            </div>
+                            <div class="alert-product-prices">
+                                Buy: ${Utils.formatCurrency(product.costPricePerKg)}/kg | 
+                                Sell: ${Utils.formatCurrency(product.sellingPricePerKg)}/kg
+                            </div>
+                        </div>
+                        <button class="btn btn-primary btn-sm" onclick="quickAddStock('${product.id}')">
+                            + Add Stock
+                        </button>
+                    </div>
+                `;
+            }).join('');
+        }
+        
+        // Quick add stock for a specific product
+        async function quickAddStock(productId) {
+            await loadProductsForModal();
+            document.getElementById('stockProduct').value = productId;
+            document.getElementById('bagsToAdd').value = 1;
+            document.getElementById('costPerBag').value = '';
+            updateStockPreview();
+            document.getElementById('addStockError').style.display = 'none';
+            Utils.showModal('addStockModal');
+        }
+        
+        // Load recent movements
+        async function loadRecentMovements() {
+            try {
+                const snapshot = await db.collection('stockMovements')
+                    .orderBy('timestamp', 'desc')
+                    .limit(20)
+                    .get();
+                
+                const tbody = document.getElementById('recentMovements');
+                
+                if (snapshot.empty) {
+                    tbody.innerHTML = '<tr><td colspan="5" class="text-center">No movements yet</td></tr>';
+                    return;
+                }
+                
+                tbody.innerHTML = '';
+                snapshot.forEach((doc) => {
+                    const m = doc.data();
+                    const typeBadge = m.type === 'ADD' 
+                        ? '<span class="badge badge-success">ADD</span>'
+                        : m.type === 'SALE'
+                        ? '<span class="badge badge-info">SALE</span>'
+                        : '<span class="badge badge-warning">ADJ</span>';
+                    
+                    const qtyColor = m.quantityKg > 0 ? 'text-success' : 'text-danger';
+                    
+                    tbody.innerHTML += `
+                        <tr>
+                            <td>${Utils.formatDateTime(m.timestamp)}</td>
+                            <td>${m.productName}</td>
+                            <td>${typeBadge}</td>
+                            <td class="${qtyColor}">${m.quantityKg > 0 ? '+' : ''}${m.quantityKg}kg</td>
+                            <td>${m.performedByName?.split('@')[0] || 'Unknown'}</td>
+                        </tr>
+                    `;
+                });
+            } catch (error) {
+                console.error('Load movements error:', error);
+            }
+        }
+        
+        // Load recent sales
+        async function loadRecentSales() {
+            try {
+                const snapshot = await db.collection('transactions')
+                    .where('status', '==', 'completed')
+                    .orderBy('createdAt', 'desc')
+                    .limit(20)
+                    .get();
+                
+                const tbody = document.getElementById('recentSales');
+                
+                if (snapshot.empty) {
+                    tbody.innerHTML = '<tr><td colspan="5" class="text-center">No sales yet</td></tr>';
+                    return;
+                }
+                
+                tbody.innerHTML = '';
+                snapshot.forEach((doc) => {
+                    const t = doc.data();
+                    const paymentIcon = t.paymentMethod === 'mpesa' ? '📱' : '💵';
+                    
+                    tbody.innerHTML += `
+                        <tr style="cursor:pointer;" onclick="window.open('receipt.html?id=${doc.id}', '_blank')">
+                            <td><strong>${t.receiptNumber}</strong></td>
+                            <td>${Utils.formatTime(t.createdAt)}</td>
+                            <td>${t.items ? t.items.length : 0} items</td>
+                            <td>${Utils.formatCurrency(t.total)}</td>
+                            <td>${paymentIcon} ${t.paymentMethod.toUpperCase()}</td>
+                        </tr>
+                    `;
+                });
+            } catch (error) {
+                console.error('Load sales error:', error);
+            }
+        }
+        
+        // Load active products count
+        async function loadActiveProductsCount() {
+            try {
+                const snapshot = await db.collection('products')
+                    .where('isActive', '==', true)
+                    .get();
+                document.getElementById('activeProducts').textContent = snapshot.size;
+            } catch (error) {
+                console.error('Load products count error:', error);
+            }
+        }
+        
+        // Initialize
+        window.onload = () => {
+            loadDashboardData();
+            loadActiveProductsCount();
+        };
+    </script>
+</body>
+</html>

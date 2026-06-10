@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bashan Animal Feeds - Management System</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body class="login-page">
+    <div class="login-container">
+        <div class="login-card">
+            <div class="login-header">
+                <div class="logo">
+                    <span class="logo-icon">🌿</span>
+                    <h1>BASHAN</h1>
+                    <p>Animal Feeds</p>
+                </div>
+                <p class="tagline">Quality Feeds Since 2015</p>
+            </div>
+            
+            <form id="loginForm" class="login-form">
+                <div class="form-group">
+                    <label for="email">Email Address</label>
+                    <input 
+                        type="email" 
+                        id="email" 
+                        class="form-input" 
+                        placeholder="Enter your email"
+                        required
+                    >
+                </div>
+                
+                <div class="form-group">
+                    <label for="password">Password</label>
+                    <input 
+                        type="password" 
+                        id="password" 
+                        class="form-input" 
+                        placeholder="Enter your password"
+                        required
+                    >
+                </div>
+                
+                <div class="form-group">
+                    <label for="userRole">I am a:</label>
+                    <select id="userRole" class="form-input">
+                        <option value="seller">Seller (POS Terminal)</option>
+                        <option value="manager">Manager / Owner</option>
+                    </select>
+                </div>
+                
+                <div id="loginError" class="error-message" style="display: none;"></div>
+                
+                <button type="submit" class="btn btn-primary btn-block">
+                    🔐 Login to System
+                </button>
+            </form>
+            
+            <div class="login-footer">
+                <p>📞 Need help? Contact system administrator</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+    
+    <script src="js/firebase-config.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/utils.js"></script>
+    
+    <script>
+        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            const role = document.getElementById('userRole').value;
+            const errorEl = document.getElementById('loginError');
+            
+            // Show loading state
+            const submitBtn = e.target.querySelector('button[type="submit"]');
+            submitBtn.textContent = 'Logging in...';
+            submitBtn.disabled = true;
+            errorEl.style.display = 'none';
+            
+            const result = await authSystem.login(email, password);
+            
+            if (result.success) {
+                // Check if user has the correct role
+                if (result.role === role || result.role === 'manager') {
+                    // Redirect based on role
+                    if (role === 'seller') {
+                        window.location.href = 'pos.html';
+                    } else {
+                        window.location.href = 'manager.html';
+                    }
+                } else {
+                    errorEl.textContent = 'You do not have permission for this role.';
+                    errorEl.style.display = 'block';
+                    await authSystem.logout();
+                }
+            } else {
+                errorEl.textContent = result.error || 'Login failed. Please check your credentials.';
+                errorEl.style.display = 'block';
+            }
+            
+            submitBtn.textContent = '🔐 Login to System';
+            submitBtn.disabled = false;
+        });
+        
+        // Check if already logged in
+        if (authSystem.isAuthenticated()) {
+            if (authSystem.currentUser.role === 'seller') {
+                window.location.href = 'pos.html';
+            } else {
+                window.location.href = 'manager.html';
+            }
+        }
+    </script>
+</body>
+</html>

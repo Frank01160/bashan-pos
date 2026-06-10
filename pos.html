@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>POS Terminal - Bashan Animal Feeds</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body class="pos-page">
+    <!-- Toast Container -->
+    <div id="toastContainer" class="toast-container"></div>
+    
+    <!-- Top Bar -->
+    <header class="topbar">
+        <div class="topbar-left">
+            <span class="logo-icon">🌿</span>
+            <span class="store-name">BASHAN FEEDS</span>
+            <span class="page-label">POS Terminal</span>
+        </div>
+        <div class="topbar-center">
+            <span class="datetime" id="currentDateTime"></span>
+        </div>
+        <div class="topbar-right">
+            <button class="btn btn-outline btn-sm" onclick="showSuspendedCarts()">
+                📋 Suspended <span id="suspendedCount">0</span>
+            </button>
+            <span class="user-info">👤 <span id="cashierName">Seller</span></span>
+            <button class="btn btn-outline btn-sm" onclick="authSystem.logout()">Logout</button>
+        </div>
+    </header>
+
+    <!-- Main POS Layout -->
+    <div class="pos-layout">
+        <!-- Left Panel - Products -->
+        <div class="pos-products-panel">
+            <div class="products-header">
+                <h3>Products</h3>
+                <div class="products-filters">
+                    <select id="categoryFilter" class="form-input" onchange="posSystem.selectedCategory = this.value; posSystem.renderProducts();">
+                        <option value="all">All Categories</option>
+                    </select>
+                    <input 
+                        type="text" 
+                        id="searchProducts" 
+                        class="form-input" 
+                        placeholder="🔍 Search products..."
+                        oninput="posSystem.searchQuery = this.value; posSystem.renderProducts();"
+                    >
+                </div>
+            </div>
+            <div id="productGrid" class="product-grid">
+                <div class="loading">Loading products...</div>
+            </div>
+        </div>
+
+        <!-- Right Panel - Cart -->
+        <div class="pos-cart-panel">
+            <div class="cart-header">
+                <h3>🛒 Current Sale</h3>
+                <button class="btn btn-outline btn-sm" onclick="cartManager.clearCart()">
+                    Clear Cart
+                </button>
+            </div>
+            
+            <div id="cartItems" class="cart-items">
+                <div class="empty-cart">
+                    <span style="font-size: 3rem;">🛒</span>
+                    <p>Cart is empty</p>
+                    <p class="text-muted">Add products to begin sale</p>
+                </div>
+            </div>
+            
+            <div class="cart-summary">
+                <div class="cart-summary-row">
+                    <span>Subtotal:</span>
+                    <span id="cartSubtotal">Ksh 0</span>
+                </div>
+                <div class="cart-summary-row discount-row">
+                    <span>Discount (Ksh):</span>
+                    <input 
+                        type="number" 
+                        id="cartDiscount" 
+                        class="discount-input" 
+                        value="0" 
+                        min="0"
+                        placeholder="0"
+                        onchange="cartManager.setDiscount(this.value)"
+                    >
+                </div>
+                <div class="cart-summary-row cart-total-row">
+                    <span>TOTAL:</span>
+                    <span id="cartTotal">Ksh 0</span>
+                </div>
+            </div>
+            
+            <div class="cart-actions">
+                <button class="btn btn-outline btn-block" onclick="suspendCurrentCart()">
+                    💾 Suspend Cart
+                </button>
+                <button class="btn btn-success btn-block" onclick="openCashModal()">
+                    💵 CASH PAYMENT
+                </button>
+                <button class="btn btn-primary btn-block" onclick="openMpesaModal()">
+                    📱 M-PESA PAYMENT
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cash Payment Modal -->
+    <div id="cashModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>💵 Cash Payment</h3>
+                <button class="modal-close" onclick="Utils.hideModal('cashModal')">✕</button>
+            </div>
+            <div class="modal-body">
+                <div class="payment-total">
+                    Total Due: <strong id="cashTotal">Ksh 0</strong>
+                </div>
+                <div class="form-group">
+                    <label for="cashReceived">Amount Received (Ksh)</label>
+                    <input 
+                        type="number" 
+                        id="cashReceived" 
+                        class="form-input" 
+                        placeholder="Enter amount received"
+                        min="0"
+                        oninput="calculateChange()"
+                    >
+                </div>
+                <div class="payment-change">
+                    Change: <strong id="cashChange">Ksh 0</strong>
+                </div>
+                <div id="cashError" class="error-message" style="display: none;"></div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" onclick="Utils.hideModal('cashModal')">Cancel</button>
+                <button class="btn btn-success" id="completeCashBtn" onclick="completeCashPayment()">
+                    ✅ Complete Sale
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- M-Pesa Payment Modal -->
+    <div id="mpesaModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>📱 M-Pesa Payment</h3>
+                <button class="modal-close" onclick="Utils.hideModal('mpesaModal')">✕</button>
+            </div>
+            <div class="modal-body">
+                <div class="payment-total">
+                    Total Due: <strong id="mpesaTotal">Ksh 0</strong>
+                </div>
+                <div class="form-group">
+                    <label for="mpesaCode">M-Pesa Confirmation Code</label>
+                    <input 
+                        type="text" 
+                        id="mpesaCode" 
+                        class="form-input" 
+                        placeholder="e.g., QWE1234567"
+                    >
+                </div>
+                <div id="mpesaError" class="error-message" style="display: none;"></div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" onclick="Utils.hideModal('mpesaModal')">Cancel</button>
+                <button class="btn btn-primary" onclick="completeMpesaPayment()">
+                    ✅ Confirm Payment
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Suspended Carts Modal -->
+    <div id="suspendedModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>📋 Suspended Carts</h3>
+                <button class="modal-close" onclick="Utils.hideModal('suspendedModal')">✕</button>
+            </div>
+            <div class="modal-body" id="suspendedCartsList">
+                <p>Loading suspended carts...</p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" onclick="Utils.hideModal('suspendedModal')">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+    
+    <script src="js/firebase-config.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/utils.js"></script>
+    <script src="js/stock.js"></script>
+    <script src="js/cart.js"></script>
+    <script src="js/pos.js"></script>
+    
+    <script>
+        // Check authentication
+        if (!authSystem.checkAccess(['seller', 'manager'])) {
+            throw new Error('Access denied');
+        }
+        
+        // Set cashier name
+        document.getElementById('cashierName').textContent = 
+            authSystem.currentUser?.email?.split('@')[0] || 'Seller';
+        
+        // Update date/time
+        function updateDateTime() {
+            const now = new Date();
+            document.getElementById('currentDateTime').textContent = 
+                now.toLocaleString('en-KE', { 
+                    weekday: 'short',
+                    day: '2-digit', 
+                    month: 'short', 
+                    year: 'numeric',
+                    hour: '2-digit', 
+                    minute: '2-digit' 
+                });
+        }
+        updateDateTime();
+        setInterval(updateDateTime, 30000);
+        
+        // Initialize POS
+        async function initPOS() {
+            await posSystem.loadProducts();
+            cartManager.renderCart();
+            checkSuspendedCount();
+        }
+        
+        // Check suspended carts count
+        async function checkSuspendedCount() {
+            const carts = await cartManager.getSuspendedCarts();
+            document.getElementById('suspendedCount').textContent = carts.length;
+        }
+        
+        // Suspend current cart
+        async function suspendCurrentCart() {
+            if (cartManager.isEmpty()) {
+                Utils.showToast('Cart is empty. Nothing to suspend.', 'info');
+                return;
+            }
+            const success = await cartManager.suspendCart();
+            if (success) {
+                checkSuspendedCount();
+            }
+        }
+        
+        // Show suspended carts
+        async function showSuspendedCarts() {
+            Utils.showModal('suspendedModal');
+            const carts = await cartManager.getSuspendedCarts();
+            const listEl = document.getElementById('suspendedCartsList');
+            
+            if (carts.length === 0) {
+                listEl.innerHTML = '<p class="text-center">No suspended carts</p>';
+                return;
+            }
+            
+            listEl.innerHTML = carts.map(cart => `
+                <div class="suspended-cart-card">
+                    <div class="suspended-cart-info">
+                        <strong>${cart.items.length} items</strong>
+                        <span>${Utils.formatCurrency(cart.total)}</span>
+                        <small>Suspended: ${Utils.formatDateTime(cart.suspendedAt)}</small>
+                    </div>
+                    <button class="btn btn-primary btn-sm" onclick="resumeCart('${cart.id}')">
+                        Resume
+                    </button>
+                </div>
+            `).join('');
+        }
+        
+        // Resume a cart
+        async function resumeCart(cartId) {
+            await cartManager.resumeCart(cartId);
+            Utils.hideModal('suspendedModal');
+            checkSuspendedCount();
+        }
+        
+        // Open cash payment modal
+        function openCashModal() {
+            if (cartManager.isEmpty()) {
+                Utils.showToast('Cart is empty. Add products first.', 'warning');
+                return;
+            }
+            document.getElementById('cashTotal').textContent = Utils.formatCurrency(cartManager.getTotal());
+            document.getElementById('cashReceived').value = '';
+            document.getElementById('cashChange').textContent = 'Ksh 0';
+            document.getElementById('cashError').style.display = 'none';
+            Utils.showModal('cashModal');
+        }
+        
+        // Calculate change
+        function calculateChange() {
+            const total = cartManager.getTotal();
+            const received = parseFloat(document.getElementById('cashReceived').value) || 0;
+            const change = received - total;
+            document.getElementById('cashChange').textContent = 
+                change >= 0 ? Utils.formatCurrency(change) : 'Ksh 0';
+        }
+        
+        // Complete cash payment
+        async function completeCashPayment() {
+            const received = parseFloat(document.getElementById('cashReceived').value) || 0;
+            const total = cartManager.getTotal();
+            
+            if (received < total) {
+                document.getElementById('cashError').textContent = 
+                    'Amount received is less than total.';
+                document.getElementById('cashError').style.display = 'block';
+                return;
+            }
+            
+            const result = await posSystem.completeCashSale(received);
+            
+            if (result.success) {
+                Utils.hideModal('cashModal');
+                await posSystem.loadProducts();
+                checkSuspendedCount();
+            } else {
+                document.getElementById('cashError').textContent = result.error;
+                document.getElementById('cashError').style.display = 'block';
+            }
+        }
+        
+        // Open M-Pesa modal
+        function openMpesaModal() {
+            if (cartManager.isEmpty()) {
+                Utils.showToast('Cart is empty. Add products first.', 'warning');
+                return;
+            }
+            document.getElementById('mpesaTotal').textContent = Utils.formatCurrency(cartManager.getTotal());
+            document.getElementById('mpesaCode').value = '';
+            document.getElementById('mpesaError').style.display = 'none';
+            Utils.showModal('mpesaModal');
+        }
+        
+        // Complete M-Pesa payment
+        async function completeMpesaPayment() {
+            const mpesaCode = document.getElementById('mpesaCode').value;
+            
+            if (!mpesaCode.trim()) {
+                document.getElementById('mpesaError').textContent = 
+                    'Please enter M-Pesa confirmation code.';
+                document.getElementById('mpesaError').style.display = 'block';
+                return;
+            }
+            
+            const result = await posSystem.completeMpesaSale(mpesaCode);
+            
+            if (result.success) {
+                Utils.hideModal('mpesaModal');
+                await posSystem.loadProducts();
+                checkSuspendedCount();
+            } else {
+                document.getElementById('mpesaError').textContent = result.error;
+                document.getElementById('mpesaError').style.display = 'block';
+            }
+        }
+        
+        // Initialize on page load
+        window.onload = initPOS;
+    </script>
+</body>
+</html>

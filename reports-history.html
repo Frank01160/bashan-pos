@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sales History - Bashan Animal Feeds</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body class="manager-page">
+    <div id="toastContainer" class="toast-container"></div>
+
+    <header class="topbar">
+        <div class="topbar-left">
+            <a href="reports.html" class="back-btn">← Back to Reports</a>
+            <span class="logo-icon">🌿</span>
+            <span class="store-name">BASHAN FEEDS</span>
+            <span class="page-label">Sales History</span>
+        </div>
+        <div class="topbar-right">
+            <span class="user-info">👤 <span id="managerName">Manager</span></span>
+            <button class="btn btn-outline btn-sm" onclick="authSystem.logout()">Logout</button>
+        </div>
+    </header>
+
+    <div class="manager-layout">
+        <aside class="sidebar">
+            <nav class="sidebar-nav">
+                <a href="manager.html" class="sidebar-link">📋 Dashboard</a>
+                <a href="reports.html" class="sidebar-link active">📊 Reports</a>
+                <a href="pos.html" class="sidebar-link">🛒 POS Terminal</a>
+            </nav>
+        </aside>
+
+        <main class="main-content">
+            <div class="section-header">
+                <h3>📜 Sales History</h3>
+                <button class="btn btn-primary btn-sm" onclick="downloadHistoryPDF()">📥 Export PDF</button>
+            </div>
+
+            <!-- Filters -->
+            <div class="filters-bar">
+                <input type="date" id="historyStartDate" class="form-input-sm" onchange="loadHistory()">
+                <span>to</span>
+                <input type="date" id="historyEndDate" class="form-input-sm" onchange="loadHistory()">
+                <select id="paymentFilter" class="form-input-sm" onchange="loadHistory()">
+                    <option value="all">All Payments</option>
+                    <option value="cash">Cash</option>
+                    <option value="mpesa">M-Pesa</option>
+                </select>
+                <input type="text" id="historySearch" class="form-input" placeholder="🔍 Search receipt or product..." oninput="loadHistory()">
+            </div>
+
+            <!-- History Table -->
+            <div class="table-container">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Receipt #</th>
+                            <th>Date & Time</th>
+                            <th>Cashier</th>
+                            <th>Items</th>
+                            <th>Subtotal</th>
+                            <th>Discount</th>
+                            <th>Total</th>
+                            <th>Payment</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="historyTableBody">
+                        <tr><td colspan="9" class="text-center">Loading...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </main>
+    </div>
+
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+    
+    <script src="js/firebase-config.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/utils.js"></script>
+    <script src="js/reports.js"></script>
+    
+    <script>
+        if (!authSystem.checkAccess(['manager'])) {
+            throw new Error('Access denied');
+        }
+        
+        document.getElementById('managerName').textContent = 
+            authSystem.currentUser?.email?.split('@')[0] || 'Manager';
+        
+        const today = new Date().toISOString().split('T')[0];
+        document.getElementById('historyEndDate').value = today;
+        
+        // Set start date to 30 days ago
+        const thirtyDaysAgo = new Date();
+        thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+        document.getElementById('historyStartDate').value = thirtyDaysAgo.toISOString().split('T')[0];
+        
+        async function loadHistory() {
+            const startDate = document.getElementById('historyStartDate').value;
+            const endDate = document.getElementById('historyEndDate').value;
+            const paymentMethod = document.getElementById('paymentFilter').value;
+            const search = document.getElementById('historySearch').value;
+            
+            const transactions = await reportSystem.getSalesHistory(startDate, endDate, {
+                paymentMethod,
+                search
+            });
+            
+            const tbody = document.getElementById('historyTableBody');
+            
+            if (transactions.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="9" class="text-center">No transactions found</td></tr>';
+                return;
+            }
+            
+            tbody.innerHTML = transactions.map(t => `
+                <tr>
+                    <td><strong>${t.receiptNumber}</strong></td>
+                    <td>${Utils.formatDateTime(t.createdAt)}</td>
+                    <td>${t.cashierName?.split('@')[0] || 'Unknown'}</td>
+                    <td>${t.items?.length || 0} items</td>
+                    <td>${Utils.formatCurrency(t.subtotal)}</td>
+                    <td>${t.discountAmount > 0 ? Utils.formatCurrency(t.discountAmount) : '-'}</td>
+                    <td><strong>${Utils.formatCurrency(t.total)}</strong></td>
+                    <td>${t.paymentMethod === 'mpesa' ? '📱 M-Pesa' : '💵 Cash'}</td>
+                    <td>
+                        <button class="btn btn-outline btn-sm" onclick="viewReceipt('${t.id}')">
+                            📄 View
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+        
+        function viewReceipt(transactionId) {
+            window.open(`receipt.html?id=${transactionId}`, '_blank', 'width=400,height=600');
+        }
+        
+        async function downloadHistoryPDF() {
+            const startDate = document.getElementById('historyStartDate').value;
+            const endDate = document.getElementById('historyEndDate').value;
+            const reportData = await reportSystem.generateReport(startDate, endDate);
+            reportSystem.downloadPDF(reportData, `${startDate} to ${endDate}`);
+        }
+        
+        window.onload = loadHistory;
+    </script>
+</body>
+</html>

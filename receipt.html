@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Receipt - Bashan Animal Feeds</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body class="receipt-page">
+    <div class="receipt-container" id="receiptContent">
+        <div class="loading">Loading receipt...</div>
+    </div>
+
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+    
+    <script src="js/firebase-config.js"></script>
+    <script src="js/utils.js"></script>
+    
+    <script>
+        async function loadReceipt() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const transactionId = urlParams.get('id');
+            
+            if (!transactionId) {
+                document.getElementById('receiptContent').innerHTML = 
+                    '<div class="error-message">No receipt ID provided</div>';
+                return;
+            }
+            
+            try {
+                const doc = await db.collection('transactions').doc(transactionId).get();
+                
+                if (!doc.exists) {
+                    document.getElementById('receiptContent').innerHTML = 
+                        '<div class="error-message">Receipt not found</div>';
+                    return;
+                }
+                
+                const t = doc.data();
+                
+                document.getElementById('receiptContent').innerHTML = `
+                    <div class="receipt">
+                        <div class="receipt-header">
+                            <h2>🌿 BASHAN ANIMAL FEEDS</h2>
+                            <p>Quality Feeds Since 2015</p>
+                            <div class="receipt-divider"></div>
+                            <p><strong>Receipt:</strong> ${t.receiptNumber}</p>
+                            <p><strong>Date:</strong> ${Utils.formatDateTime(t.createdAt)}</p>
+                            <p><strong>Cashier:</strong> ${t.cashierName?.split('@')[0] || 'Unknown'}</p>
+                            <div class="receipt-divider"></div>
+                        </div>
+                        <div class="receipt-items">
+                            ${t.items?.map(item => `
+                                <div class="receipt-item">
+                                    <span>${item.name}</span>
+                                    <span>${item.quantity}kg × ${Utils.formatCurrency(item.pricePerKg)}</span>
+                                    <span>${Utils.formatCurrency(item.pricePerKg * item.quantity)}</span>
+                                </div>
+                            `).join('') || '<p>No items</p>'}
+                        </div>
+                        <div class="receipt-divider"></div>
+                        <div class="receipt-totals">
+                            <div class="receipt-row">
+                                <span>Subtotal:</span>
+                                <span>${Utils.formatCurrency(t.subtotal)}</span>
+                            </div>
+                            ${t.discountAmount > 0 ? `
+                            <div class="receipt-row">
+                                <span>Discount:</span>
+                                <span>-${Utils.formatCurrency(t.discountAmount)}</span>
+                            </div>
+                            ` : ''}
+                            <div class="receipt-row receipt-total">
+                                <span>TOTAL:</span>
+                                <span>${Utils.formatCurrency(t.total)}</span>
+                            </div>
+                        </div>
+                        <div class="receipt-divider"></div>
+                        <div class="receipt-payment">
+                            <p><strong>Payment Method:</strong> ${t.paymentMethod === 'mpesa' ? '📱 M-Pesa' : '💵 Cash'}</p>
+                            ${t.paymentDetails?.mpesaCode ? `<p><strong>M-Pesa Code:</strong> ${t.paymentDetails.mpesaCode}</p>` : ''}
+                            ${t.paymentDetails?.change ? `<p><strong>Change:</strong> ${Utils.formatCurrency(t.paymentDetails.change)}</p>` : ''}
+                        </div>
+                        <div class="receipt-footer">
+                            <p>Thank you for your purchase!</p>
+                            <p>Bashan Animal Feeds</p>
+                        </div>
+                        <button class="btn btn-primary btn-block" onclick="window.print()" style="margin-top: 20px;">
+                            🖨️ Print Receipt
+                        </button>
+                    </div>
+                `;
+            } catch (error) {
+                document.getElementById('receiptContent').innerHTML = 
+                    `<div class="error-message">Error loading receipt: ${error.message}</div>`;
+            }
+        }
+        
+        window.onload = loadReceipt;
+    </script>
+</body>
+</html>
